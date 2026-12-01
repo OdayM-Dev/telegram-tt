@@ -1,7 +1,7 @@
 import { memo, useMemo } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
-import type { ApiMessage, ApiWebPage } from '../../api/types';
+import type { ApiMediaQuote, ApiMessage, ApiWebPage } from '../../api/types';
 import type {
   AudioVariant, PlaybackMediaType, PlaybackSource, ThemeKey, ThreadId,
 } from '../../types';
@@ -17,7 +17,7 @@ import {
   isMessageLocal,
   isOwnMessage,
 } from '../../global/helpers';
-import { selectChatThemePalette, selectWebPageFromMessage } from '../../global/selectors';
+import { selectChatThemePalette, selectTabState, selectWebPageFromMessage } from '../../global/selectors';
 import { getPlaybackCapabilities, makeMessageTrackKeyFrom } from '../../global/selectors/audioPlayer';
 import { selectMessageMediaDuration } from '../../global/selectors/media';
 import { prepareTrackSwitch } from '../../util/audioPlayback/playbackController';
@@ -55,6 +55,8 @@ type OwnProps = {
   isTranscriptionHidden?: boolean;
   isTranscriptionError?: boolean;
   autoPlay?: boolean;
+  // The quote being edited in the composer reply
+  mediaQuote?: ApiMediaQuote;
   onHideTranscription?: (isHidden: boolean) => void;
   onPlay?: (messageId: number, chatId: string, documentId?: string) => void;
   onPause?: NoneToVoidFunction;
@@ -62,12 +64,14 @@ type OwnProps = {
   onCancelUpload?: () => void;
   onDateClick?: (arg: ApiMessage) => void;
   contextActions?: MenuItemContextAction[];
+  onMediaQuoteChange?: (mediaQuote: ApiMediaQuote) => void;
 };
 
 type StateProps = {
   mediaDuration?: number;
   webPage?: ApiWebPage;
   waveformColor: string;
+  playingMediaQuote?: ApiMediaQuote;
 };
 
 const SINGLE_SOURCE: PlaybackSource = { type: 'single' };
@@ -100,9 +104,11 @@ const Audio = ({
   canDownload,
   canTranscribe,
   autoPlay,
+  mediaQuote,
   webPage,
   mediaDuration,
   waveformColor,
+  playingMediaQuote,
   onHideTranscription,
   onPlay,
   onPause,
@@ -110,6 +116,7 @@ const Audio = ({
   onCancelUpload,
   onDateClick,
   contextActions,
+  onMediaQuoteChange,
 }: OwnProps & StateProps) => {
   const {
     cancelMediaDownload, downloadMedia, transcribeAudio, openOneTimeMediaModal,
@@ -236,6 +243,7 @@ const Audio = ({
       isTranscriptionHidden={isTranscriptionHidden}
       isTranscriptionError={isTranscriptionError}
       autoPlay={autoPlay}
+      mediaQuote={mediaQuote || playingMediaQuote}
       contextActions={contextActions}
       onBeforePlay={handleBeforePlay}
       onPause={onPause}
@@ -247,6 +255,7 @@ const Audio = ({
       onHideTranscription={onHideTranscription}
       onListened={hasTtl ? onReadMedia : undefined}
       onWaveformGenerated={handleWaveformGenerated}
+      onMediaQuoteChange={mediaQuote ? onMediaQuoteChange : undefined}
     />
   );
 };
@@ -259,11 +268,15 @@ export default memo(withGlobal<OwnProps>(
     const mediaDuration = selectMessageMediaDuration(global, message);
     const palette = selectChatThemePalette(global, message.chatId);
     const direction = isOwnMessage(message) ? 'outgoing' : 'incoming';
+    const { activeItem, mediaQuote } = selectTabState(global).audioPlayer;
+    const isActiveItem = activeItem?.type === 'message' && !activeItem.isScheduled
+      && activeItem.chatId === message.chatId && activeItem.messageId === message.id;
 
     return {
       webPage,
       mediaDuration,
       waveformColor: palette.variables[`--message-${direction}-accent`],
+      playingMediaQuote: isActiveItem ? mediaQuote : undefined,
     };
   },
 )(Audio));

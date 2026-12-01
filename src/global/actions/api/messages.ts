@@ -1138,7 +1138,7 @@ addActionHandler('updateDraftReplyInfo', (global, actions, payload): ActionRetur
     const isNewTarget = update.replyToMsgId !== undefined;
     const baseReplyInfo = currentReplyInfo && isNewTarget
       ? omit(currentReplyInfo, [
-        'replyToPeerId', 'quoteText', 'quoteRich', 'quoteOffset', 'todoItemId', 'pollOption',
+        'replyToPeerId', 'quoteText', 'quoteRich', 'quoteOffset', 'todoItemId', 'pollOption', 'mediaQuote',
       ]) : currentReplyInfo;
 
     updatedReplyInfo = {

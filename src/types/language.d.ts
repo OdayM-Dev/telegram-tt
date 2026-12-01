@@ -3588,6 +3588,7 @@ export interface LangPair {
   'ChannelEarnTotal': undefined;
   'ContextArchiveToList': undefined;
   'ContextQuoteAndReply': undefined;
+  'ContextQuoteVoicePart': undefined;
   'CreditsSummaryOptionsAboutLink': undefined;
   'CustomEmojiUsedSets': undefined;
   'Edited': undefined;
@@ -6332,6 +6333,10 @@ export interface LangPairWithVariables<V = LangVariable> {
   'WebBotAccountDesclaimerDesc': {
     'bot': V;
   };
+  'MediaQuoteRange': {
+    'start': V;
+    'end': V;
+  };
   'CreditsSummaryOptionsAbout': {
     'link': V;
   };
@@ -8833,6 +8838,11 @@ export interface LangKeyGroups {
     keys:
       | 'UsernameAlso';
     variables: 'usernames';
+  };
+  'end,start': {
+    keys:
+      | 'MediaQuoteRange';
+    variables: 'end' | 'start';
   };
   'id': {
     keys:

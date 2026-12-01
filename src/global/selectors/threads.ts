@@ -111,6 +111,17 @@ export function selectDraft<T extends GlobalState>(global: T, chatId: string, th
   return selectThreadLocalStateParam(global, chatId, threadId, 'draft');
 }
 
+export function selectDraftMediaQuote<T extends GlobalState>(
+  global: T, chatId: string, threadId: ThreadId, messageId: number,
+) {
+  const replyInfo = selectDraft(global, chatId, threadId)?.replyInfo;
+  if (replyInfo?.type !== 'message' || replyInfo.replyToMsgId !== messageId || replyInfo.replyToPeerId) {
+    return undefined;
+  }
+
+  return replyInfo.mediaQuote;
+}
+
 export function selectNoWebPage<T extends GlobalState>(global: T, chatId: string, threadId: ThreadId) {
   return selectThreadLocalStateParam(global, chatId, threadId, 'noWebPage');
 }

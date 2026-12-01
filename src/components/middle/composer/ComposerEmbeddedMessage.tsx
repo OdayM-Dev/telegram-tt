@@ -202,7 +202,7 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
   const isForwardingRendering = Boolean(frozenForwardedMessagesCount);
   const isShowingReplyRendering = Boolean(frozenReplyInfo) && !frozenShouldForceShowEditing;
   const isReplyWithQuoteRendering = frozenReplyInfo?.type === 'message'
-    && Boolean(frozenReplyInfo.quoteText || frozenReplyInfo.quoteRich?.length);
+    && Boolean(frozenReplyInfo.quoteText || frozenReplyInfo.quoteRich?.length || frozenReplyInfo.mediaQuote);
   const isShowingSuggestedPostRendering = Boolean(frozenSuggestedPostInfo) && !frozenShouldForceShowEditing;
 
   const canMediaBeEdited = frozenMessage && canEditMediaInEditor(frozenMessage) && !isMobile && !isMessageProtected;
@@ -269,7 +269,9 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
   const handleForwardToAnotherChatClick = useLastCallback(buildAutoCloseMenuItemHandler(changeRecipient));
   const handleShowMessageClick = useLastCallback(buildAutoCloseMenuItemHandler(focusMessageFromDraft));
   const handleRemoveQuoteClick = useLastCallback(buildAutoCloseMenuItemHandler(
-    () => updateDraftReplyInfo({ quoteText: undefined, quoteRich: undefined, quoteOffset: undefined }),
+    () => updateDraftReplyInfo({
+      quoteText: undefined, quoteRich: undefined, quoteOffset: undefined, mediaQuote: undefined,
+    }),
   ));
   const handleChangeReplyRecipientClick = useLastCallback(buildAutoCloseMenuItemHandler(changeRecipient));
   const handleReplyInSenderChat = useLastCallback(() => {
@@ -561,7 +563,8 @@ export default memo(withGlobal<OwnProps>(
         sender = selectForwardedSender(global, message);
       }
 
-      const hasQuote = replyInfo.type === 'message' && Boolean(replyInfo.quoteText || replyInfo.quoteRich?.length);
+      const hasQuote = replyInfo.type === 'message'
+        && Boolean(replyInfo.quoteText || replyInfo.quoteRich?.length || replyInfo.mediaQuote);
       if (!sender && (!forwardInfo?.hiddenUserName || hasQuote)) {
         sender = selectSender(global, message);
       }

@@ -23,6 +23,7 @@ import { buildMessageKey, getMessageKey, isLocalMessageId } from '../../../util/
 import { buildSearchResultKey } from '../../../util/keys/searchResultKey';
 import { notifyAboutMessage } from '../../../util/notifications';
 import { onTickEnd } from '../../../util/schedulers';
+import { saveSentMediaQuote } from '../../../util/sentMediaQuotes';
 import { getServerTime } from '../../../util/serverTime';
 import { callApi } from '../../../api/gramjs';
 import {
@@ -774,6 +775,10 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       global = updateListedAndViewportIds(global, message);
 
       const currentMessage = selectChatMessage(global, chatId, localId);
+      const sentMediaQuote = currentMessage && getMessageReplyInfo(currentMessage)?.mediaQuote;
+      if (sentMediaQuote) {
+        saveSentMediaQuote(chatId, message.id, sentMediaQuote);
+      }
 
       global = moveMessageWidgetStorage(global, chatId, localId, message.id);
       global = deleteChatMessages(global, chatId, [localId], { shouldPreserveMedia: true });

@@ -1,9 +1,11 @@
-import type { ElementRef } from '../../lib/teact/teact';
+import type { ElementRef, TeactNode } from '../../lib/teact/teact';
 import {
   memo, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from '../../lib/teact/teact';
 
-import type { ApiAudio, ApiVideo, ApiVoice } from '../../api/types';
+import type {
+  ApiAudio, ApiMediaQuote, ApiVideo, ApiVoice,
+} from '../../api/types';
 import type { BufferedRange } from '../../hooks/useBuffering';
 import type {
   AudioVariant, PlaybackCapabilities, PlaybackMediaType, ThemeKey,
@@ -85,6 +87,8 @@ type OwnProps = {
   isTranscriptionHidden?: boolean;
   isTranscriptionError?: boolean;
   autoPlay?: boolean;
+  // A quoted part of the voice, shown over the waveform
+  mediaQuote?: ApiMediaQuote;
   contextActions?: MenuItemContextAction[];
   onBeforePlay?: NoneToVoidFunction;
   onPause?: NoneToVoidFunction;
@@ -96,12 +100,18 @@ type OwnProps = {
   onHideTranscription?: (isHidden: boolean) => void;
   onListened?: NoneToVoidFunction;
   onWaveformGenerated?: (waveform: number[]) => void;
+  // Makes the quote edges draggable
+  onMediaQuoteChange?: (mediaQuote: ApiMediaQuote) => void;
 };
+
+type MediaQuoteEdge = 'start' | 'end';
 
 const TINY_SCREEN_WIDTH_MQL = window.matchMedia('(max-width: 375px)');
 const WITH_AVATAR_TINY_SCREEN_WIDTH_MQL = window.matchMedia('(max-width: 410px)');
 const AVG_VOICE_DURATION = 10;
 const PLAY_PAUSE_ICON_SIZE = 34;
+const MIN_MEDIA_QUOTE_DURATION = 1;
+const MEDIA_QUOTE_PRECISION = 100;
 
 const TrackRow = ({
   theme,
@@ -136,6 +146,7 @@ const TrackRow = ({
   isTranscribed,
   isTranscriptionError,
   autoPlay,
+  mediaQuote,
   contextActions,
   onBeforePlay,
   onPause,
@@ -147,6 +158,7 @@ const TrackRow = ({
   onHideTranscription,
   onListened,
   onWaveformGenerated,
+  onMediaQuoteChange,
 }: OwnProps) => {
   const isVoice = Boolean(mediaSource);
   const containerRef = useRef<HTMLDivElement>();
@@ -155,6 +167,10 @@ const TrackRow = ({
   const wasPlayingBeforeSeekRef = useRef<boolean>(false);
   const pendingSeekTimeRef = useRef<number>(0);
   const seekerRef = useRef<HTMLDivElement>();
+  const quoteStartHandleRef = useRef<HTMLDivElement>();
+  const quoteEndHandleRef = useRef<HTMLDivElement>();
+  const draggedMediaQuoteRef = useRef<ApiMediaQuote>();
+  const [draggedMediaQuote, setDraggedMediaQuote] = useState<ApiMediaQuote>();
 
   const lang = useLang();
 
@@ -192,6 +208,9 @@ const TrackRow = ({
 
   const reversePlayProgress = 1 - playProgress;
 
+  const shownMediaQuote = withWaveform && duration ? draggedMediaQuote || mediaQuote : undefined;
+  const isMediaQuoteEditable = Boolean(shownMediaQuote && onMediaQuoteChange);
+
   const generatedWaveform = useGeneratedVoiceWaveform(mediaSource, withWaveform, onWaveformGenerated);
   const waveformCanvasRef = useWaveformCanvas(
     theme,
@@ -204,7 +223,56 @@ const TrackRow = ({
     isReverse,
     generatedWaveform,
     waveformColor,
+    shownMediaQuote && shownMediaQuote.start / duration,
+    shownMediaQuote && shownMediaQuote.end / duration,
   );
+
+  const getPointerTime = useLastCallback((e: MouseEvent | TouchEvent | WheelEvent) => {
+    const { left, width } = seekerRef.current!.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    return Math.min(Math.max((clientX - left) / width, 0), 1) * duration;
+  });
+
+  const handleMediaQuoteDrag = useLastCallback((e: MouseEvent | TouchEvent | WheelEvent, edge: MediaQuoteEdge) => {
+    const { start, end } = mediaQuote!;
+    const minDuration = Math.min(MIN_MEDIA_QUOTE_DURATION, duration);
+    const time = getPointerTime(e);
+    const updated = edge === 'start'
+      ? { start: Math.min(time, end - minDuration), end }
+      : { start, end: Math.max(time, start + minDuration) };
+
+    draggedMediaQuoteRef.current = updated;
+    setDraggedMediaQuote(updated);
+  });
+
+  const handleMediaQuoteRelease = useLastCallback(() => {
+    const updated = draggedMediaQuoteRef.current;
+    if (!updated) return;
+
+    draggedMediaQuoteRef.current = undefined;
+    setDraggedMediaQuote(undefined);
+    onMediaQuoteChange!({
+      start: Math.round(updated.start * MEDIA_QUOTE_PRECISION) / MEDIA_QUOTE_PRECISION,
+      end: Math.round(updated.end * MEDIA_QUOTE_PRECISION) / MEDIA_QUOTE_PRECISION,
+    });
+  });
+
+  useEffect(() => {
+    if (!isMediaQuoteEditable) return undefined;
+
+    const releaseCallbacks = ([
+      [quoteStartHandleRef.current!, 'start'],
+      [quoteEndHandleRef.current!, 'end'],
+    ] as const).map(([handle, edge]) => captureEvents(handle, {
+      // Keeps the waveform from seeking and the message from sliding to reply
+      onCapture: (e) => e.stopPropagation(),
+      onDrag: (e) => handleMediaQuoteDrag(e, edge),
+      onRelease: handleMediaQuoteRelease,
+      withCursor: true,
+    }));
+
+    return () => releaseCallbacks.forEach((release) => release());
+  }, [isMediaQuoteEditable, handleMediaQuoteDrag, handleMediaQuoteRelease]);
 
   const withSeekline = !noProgress && (isPlaying || (playProgress > 0 && playProgress < 1));
 
@@ -377,6 +445,26 @@ const TrackRow = ({
 
   const contentClassName = buildClassName('content', withSeekline && 'with-seekline');
 
+  function renderMediaQuote() {
+    if (!shownMediaQuote) return undefined;
+
+    const { start, end } = shownMediaQuote;
+
+    return (
+      <div
+        className="media-quote"
+        style={`left: ${(start / duration) * 100}%; right: ${100 - (end / duration) * 100}%`}
+      >
+        {isMediaQuoteEditable && (
+          <>
+            <div ref={quoteStartHandleRef} className="media-quote-handle media-quote-handle-start" />
+            <div ref={quoteEndHandleRef} className="media-quote-handle media-quote-handle-end" />
+          </>
+        )}
+      </div>
+    );
+  }
+
   function renderWithTitle() {
     return (
       <div className={contentClassName}>
@@ -528,6 +616,11 @@ const TrackRow = ({
           onTranscribe,
           onHideTranscription,
           variant,
+          renderMediaQuote(),
+          isMediaQuoteEditable ? lang('MediaQuoteRange', {
+            start: formatMediaDuration(shownMediaQuote!.start, duration),
+            end: formatMediaDuration(shownMediaQuote!.end, duration),
+          }) : undefined,
         )
       )}
       {contextActions && contextMenuAnchor !== undefined && (
@@ -646,6 +739,8 @@ function renderVoice(
   onClickTranscribe?: VoidFunction,
   onHideTranscription?: (isHidden: boolean) => void,
   variant?: AudioVariant,
+  mediaQuote?: TeactNode,
+  mediaQuoteDuration?: string,
 ) {
   return (
     <div className="content">
@@ -656,6 +751,7 @@ function renderVoice(
           ref={seekerRef}
         >
           <canvas ref={waveformCanvasRef} className="waveform-canvas" />
+          {mediaQuote}
         </div>
         {onClickTranscribe && (
 
@@ -698,8 +794,8 @@ function renderVoice(
         className={buildClassName('voice-duration', variant !== 'oneTimeModal' && isMediaUnread && 'unread')}
         dir="auto"
       >
-        {playProgress === 0 || playProgress === 1
-          ? formatMediaDuration(media.duration) : formatMediaDuration(media.duration * playProgress)}
+        {mediaQuoteDuration || (playProgress === 0 || playProgress === 1
+          ? formatMediaDuration(media.duration) : formatMediaDuration(media.duration * playProgress))}
       </p>
     </div>
   );
@@ -716,6 +812,8 @@ function useWaveformCanvas(
   isReverse = false,
   generatedWaveform?: number[],
   color?: string,
+  highlightStart?: number,
+  highlightEnd?: number,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>();
   const dpr = useDevicePixelRatio();
@@ -762,8 +860,10 @@ function useWaveformCanvas(
       fillStyle: progressFillStyle,
       progressFillStyle,
       dpr,
+      highlightRange: highlightStart !== undefined && highlightEnd !== undefined
+        ? [highlightStart, highlightEnd] : undefined,
     });
-  }, [color, isOwn, peak, getProgress, isFilled, spikes, theme, isReverse, dpr]);
+  }, [color, isOwn, peak, getProgress, isFilled, spikes, theme, isReverse, dpr, highlightStart, highlightEnd]);
 
   return canvasRef;
 }

@@ -266,7 +266,7 @@ addActionHandler('replyToNextMessage', (global, actions, payload): ActionReturnT
 
 addActionHandler('openAudioPlayer', (global, actions, payload): ActionReturnType => {
   const {
-    item, source, playbackRate, isMuted, timestamp,
+    item, source, playbackRate, isMuted, timestamp, mediaQuote,
     tabId = getCurrentTabId(),
   } = payload;
 
@@ -302,6 +302,8 @@ addActionHandler('openAudioPlayer', (global, actions, payload): ActionReturnType
       ...selectTabState(global, tabId).audioPlayer,
       activeItem: item,
       timestamp,
+      // A fresh object replays the same quote when it is opened again
+      mediaQuote: mediaQuote ? { ...mediaQuote } : undefined,
       source: effectiveSource,
       playbackRate: playbackRate || tabState.audioPlayer.playbackRate || global.audioPlayer.lastPlaybackRate,
       isPlaybackRateActive: (tabState.audioPlayer.isPlaybackRateActive === undefined
@@ -473,11 +475,22 @@ addActionHandler('focusNextReply', (global, actions, payload): ActionReturnType 
   return undefined;
 });
 
+addActionHandler('resetAudioPlayerMediaQuote', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  return updateTabState(global, {
+    audioPlayer: {
+      ...selectTabState(global, tabId).audioPlayer,
+      mediaQuote: undefined,
+    },
+  }, tabId);
+});
+
 addActionHandler('focusMessage', (global, actions, payload): ActionReturnType => {
   const {
     chatId, threadId = MAIN_THREAD_ID, messageListType = 'thread', noHighlight, groupedId, groupedChatId,
     replyMessageId, isResizingContainer, shouldReplaceHistory, noForumTopicPanel, quote, quoteOffset,
-    scrollTargetPosition, timestamp, todoItemId, pollOption, tabId = getCurrentTabId(),
+    scrollTargetPosition, timestamp, mediaQuote, todoItemId, pollOption, tabId = getCurrentTabId(),
   } = payload;
 
   let { messageId } = payload;
@@ -488,9 +501,10 @@ addActionHandler('focusMessage', (global, actions, payload): ActionReturnType =>
     return undefined;
   }
 
-  const onMessageReady = timestamp
+  // A quote may start at 0, which alone is no timestamp to seek to
+  const onMessageReady = mediaQuote || timestamp
     ? () => actions.openMediaFromTimestamp({
-      chatId, threadId, messageId, timestamp, tabId,
+      chatId, threadId, messageId, timestamp: mediaQuote?.start ?? timestamp!, mediaQuote, tabId,
     }) : undefined;
 
   if (groupedId !== undefined) {

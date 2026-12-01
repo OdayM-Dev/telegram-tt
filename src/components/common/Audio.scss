@@ -242,10 +242,71 @@
     touch-action: none;
     cursor: var(--custom-cursor, pointer);
 
+    position: relative;
+
     display: flex;
     align-items: flex-end;
 
     margin-left: 1px;
+  }
+
+  .media-quote {
+    pointer-events: none;
+
+    position: absolute;
+    top: -0.25rem;
+    bottom: -0.25rem;
+
+    border-radius: 0.375rem;
+
+    background-color: var(--message-tint);
+  }
+
+  .media-quote-handle {
+    pointer-events: auto;
+    cursor: ew-resize;
+
+    position: absolute;
+    top: 0;
+    bottom: 0;
+
+    width: 0.375rem;
+    border-radius: 0.375rem;
+
+    background-color: var(--message-accent);
+
+    &::before {
+      content: "";
+
+      position: absolute;
+      top: -0.5rem;
+      right: -0.5rem;
+      bottom: -0.5rem;
+      left: -0.5rem;
+    }
+
+    &::after {
+      content: "";
+
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+
+      width: 0.0625rem;
+      height: 0.5rem;
+      border-radius: 0.0625rem;
+
+      background-color: var(--message-accent-foreground);
+    }
+  }
+
+  .media-quote-handle-start {
+    left: -0.1875rem;
+  }
+
+  .media-quote-handle-end {
+    right: -0.1875rem;
   }
 
   &.non-interactive {

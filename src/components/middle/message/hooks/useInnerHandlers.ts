@@ -1,12 +1,14 @@
 import { getActions } from '../../../../global';
 
-import type { ApiMessage, ApiPeer, ApiStory, ApiWebPage } from '../../../../api/types';
+import type {
+  ApiMediaQuote, ApiMessage, ApiPeer, ApiStory, ApiWebPage,
+} from '../../../../api/types';
 import type { IAlbum, ThreadId } from '../../../../types';
 import { MAIN_THREAD_ID } from '../../../../api/types';
 import { MediaViewerOrigin } from '../../../../types';
 
 import { getMainUsername, getMessagePhoto, getWebPagePhoto, getWebPageVideo } from '../../../../global/helpers';
-import { getMessageReplyInfo } from '../../../../global/helpers/replies';
+import { getMessageMediaQuote, getMessageReplyInfo } from '../../../../global/helpers/replies';
 import { tryParseDeepLink } from '../../../../util/deepLinkParser';
 import { getRichQuoteText } from '../../../../util/text/richQuote';
 
@@ -31,6 +33,7 @@ export default function useInnerHandlers({
   isRepliesChat,
   isSavedMessages,
   lastPlaybackTimestamp,
+  editingMediaQuote,
 }: {
   selectMessage: (e: React.MouseEvent<HTMLDivElement, MouseEvent>, groupedId?: string) => void;
   message: ApiMessage;
@@ -51,6 +54,8 @@ export default function useInnerHandlers({
   isRepliesChat?: boolean;
   isSavedMessages?: boolean;
   lastPlaybackTimestamp?: number;
+  // Playing the voice while its quote is edited previews the quote
+  editingMediaQuote?: ApiMediaQuote;
 }) {
   const {
     openChat, openChatWithDraft, showNotification, focusMessage, openMediaViewer, openAudioPlayer,
@@ -141,6 +146,7 @@ export default function useInnerHandlers({
       quoteOffset: isQuote ? quoteOffset : undefined,
       todoItemId,
       pollOption,
+      mediaQuote: getMessageMediaQuote(message),
     });
   });
 
@@ -202,6 +208,7 @@ export default function useInnerHandlers({
       item: {
         type: 'message', chatId, threadId, messageId, isScheduled,
       },
+      mediaQuote: editingMediaQuote,
     });
   });
 

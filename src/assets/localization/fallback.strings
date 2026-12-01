@@ -4855,6 +4855,8 @@
 "ChannelEarnTotal" = "Total lifetime rewards";
 "ContextArchiveToList" = "Move to chat list";
 "ContextQuoteAndReply" = "Quote & Reply";
+"ContextQuoteVoicePart" = "Quote Part";
+"MediaQuoteRange" = "{start} – {end}";
 "CreditsSummaryOptionsAbout" = "By proceeding and purchasing Stars, you agree with the {link}.";
 "CreditsSummaryOptionsAboutLink" = "Terms and Conditions";
 "CustomEmojiUsedSets" = "Sets of used emoji";

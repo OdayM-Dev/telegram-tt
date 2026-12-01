@@ -26,6 +26,7 @@ import type {
   ApiInputRichMessage,
   ApiLanguage,
   ApiLimitTypeWithModal,
+  ApiMediaQuote,
   ApiMessage,
   ApiMissingInvitedUser,
   ApiMyBoost,
@@ -503,6 +504,8 @@ export type TabState = {
     playbackRate: number;
     isPlaybackRateActive?: boolean;
     timestamp?: number;
+    // Playback stops at the end of the quoted part
+    mediaQuote?: ApiMediaQuote;
     isMuted: boolean;
     shuffle?: ShuffleState;
     pendingStep?: {

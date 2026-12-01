@@ -3,6 +3,7 @@ import type {
 } from '../../api/types';
 
 import { GENERAL_TOPIC_ID } from '../../config';
+import { getSentMediaQuote } from '../../util/sentMediaQuotes';
 
 export function getMessageForumTopicId(message: ApiMessage): number {
   if (message.content.action?.type === 'topicCreate') {
@@ -23,6 +24,12 @@ export function getMessageReplyInfo(message: ApiMessage): ApiMessageReplyInfo | 
   const { replyInfo } = message;
   if (!replyInfo || replyInfo.type !== 'message') return undefined;
   return replyInfo;
+}
+
+export function getMessageMediaQuote(message: ApiMessage) {
+  const replyInfo = getMessageReplyInfo(message);
+  if (!replyInfo) return undefined;
+  return replyInfo.mediaQuote || getSentMediaQuote(message.chatId, message.id);
 }
 
 export function getEphemeralReplyInfo(message: ApiMessage): ApiEphemeralReplyInfo | undefined {

@@ -5,7 +5,8 @@ import {
 import type {
   ApiChat,
   ApiInputSuggestedPostInfo,
-  ApiMessage, ApiPeer, ApiReplyInfo, MediaContainer,
+  ApiMediaQuote,
+  ApiMessage, ApiPeer, ApiReplyInfo, ApiVoice, MediaContainer,
 } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
@@ -23,11 +24,13 @@ import { getPeerTitle } from '../../../global/helpers/peers';
 import { filterPreviewEntities, getMessagePreviewMedia } from '../../../global/helpers/preview/messagePreview';
 import { selectReplyOptionText, selectWebPageFromMessage } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
+import { formatMediaDuration } from '../../../util/dates/duration';
 import { isUserId } from '../../../util/entities/ids';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatStarsAsIcon, formatTonAsIcon } from '../../../util/localization/format';
 import { normalizeRichQuote } from '../../../util/text/richQuote';
 import sliceFormattedText from '../../../util/text/sliceFormattedText';
+import { decodeWaveform, interpolateArray } from '../../../util/waveform';
 import renderText from '../helpers/renderText';
 import { renderTextWithEntities } from '../helpers/renderTextWithEntities';
 
@@ -76,6 +79,7 @@ type OwnProps = {
 
 const NBSP = '\u00A0';
 const EMOJI_SIZE = 17;
+const MEDIA_QUOTE_SPIKES_COUNT = 16;
 
 function selectQuoteLengthMax(global: GlobalState) {
   return global.appConfig.quoteLengthMax;
@@ -142,6 +146,11 @@ const EmbeddedMessage = ({
 
   const isSpoiler = previewMedia?.isSpoiler || isMediaNsfw;
   const isQuote = Boolean(replyInfo?.type === 'message' && replyInfo.isQuote);
+  const mediaQuote = replyInfo?.type === 'message' ? replyInfo.mediaQuote : undefined;
+  const quotedVoice = mediaQuote && optionMedia?.content.voice;
+  const mediaQuoteSpikes = useMemo(() => (
+    quotedVoice && getMediaQuoteSpikes(quotedVoice, mediaQuote)
+  ), [quotedVoice, mediaQuote]);
   const replyForwardInfo = replyInfo?.type === 'message' ? replyInfo.replyFrom : undefined;
   const isMultiline = isQuote || Boolean(replyForwardInfo);
   const quoteLengthMax = useSelector(selectQuoteLengthMax);
@@ -266,6 +275,25 @@ const EmbeddedMessage = ({
       );
     }
 
+    if (mediaQuote) {
+      return (
+        <span className="embedded-media-quote">
+          <Icon name="microphone" className="embedded-media-quote-icon" />
+          {mediaQuoteSpikes && (
+            <span className="embedded-media-quote-waveform">
+              {mediaQuoteSpikes.map((height, index) => (
+                <span key={index} className="embedded-media-quote-spike" style={`height: ${height * 100}%`} />
+              ))}
+            </span>
+          )}
+          {lang('MediaQuoteRange', {
+            start: formatMediaDuration(mediaQuote.start),
+            end: formatMediaDuration(mediaQuote.end),
+          })}
+        </span>
+      );
+    }
+
     if (normalizedQuoteRich?.length) {
       return normalizedQuoteRich.map((text, index) => (
         <Fragment key={index}>
@@ -366,7 +394,7 @@ const EmbeddedMessage = ({
     }
 
     const isReplyToQuote = isInComposer && replyInfo?.type === 'message'
-      && Boolean(replyInfo.quoteText || replyInfo.quoteRich?.length);
+      && Boolean(replyInfo.quoteText || replyInfo.quoteRich?.length || replyInfo.mediaQuote);
 
     return (
       <span className="embedded-sender-wrapper">
@@ -413,7 +441,7 @@ const EmbeddedMessage = ({
       className={buildClassName(
         'EmbeddedMessage',
         className,
-        isQuote && 'is-quote',
+        (isQuote || mediaQuote) && 'is-quote',
         hasPictogram && 'with-thumb',
         'no-selection',
         composerForwardSenders && 'is-input-forward',
@@ -459,3 +487,14 @@ const EmbeddedMessage = ({
 };
 
 export default EmbeddedMessage;
+
+function getMediaQuoteSpikes(voice: ApiVoice, { start, end }: ApiMediaQuote) {
+  if (!voice.waveform?.length || !voice.duration) return undefined;
+
+  const decoded = decodeWaveform(new Uint8Array(voice.waveform));
+  const from = Math.floor((start / voice.duration) * decoded.length);
+  const to = Math.max(from + 1, Math.ceil((end / voice.duration) * decoded.length));
+  const { data, peak } = interpolateArray(decoded.slice(from, to), MEDIA_QUOTE_SPIKES_COUNT);
+
+  return data.map((value) => value / Math.max(1, peak));
+}

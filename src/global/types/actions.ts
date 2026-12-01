@@ -34,6 +34,7 @@ import type {
   ApiKeyboardButton,
   ApiLanguage,
   ApiLimitTypeWithModal,
+  ApiMediaQuote,
   ApiMessage,
   ApiMessageEntity,
   ApiMessageReadMetric,
@@ -1220,6 +1221,7 @@ export interface ActionPayloads {
     pollOption?: string;
     scrollTargetPosition?: ScrollTargetPosition;
     timestamp?: number;
+    mediaQuote?: ApiMediaQuote;
   } & WithTabId;
   scrollMessageListToBottom: WithTabId | undefined;
 
@@ -2353,6 +2355,7 @@ export interface ActionPayloads {
     messageId: number;
     threadId?: ThreadId;
     timestamp: number;
+    mediaQuote?: ApiMediaQuote;
   } & WithTabId;
   openAudioPlayer: {
     item?: PlaybackItemRef;
@@ -2361,7 +2364,9 @@ export interface ActionPayloads {
     playbackRate?: number;
     isMuted?: boolean;
     timestamp?: number;
+    mediaQuote?: ApiMediaQuote;
   } & WithTabId;
+  resetAudioPlayerMediaQuote: WithTabId | undefined;
   closeAudioPlayer: WithTabId | undefined;
   handleAudioPlaybackEnded: {
     withAutoAdvance?: boolean;

@@ -488,6 +488,12 @@ export interface ApiMessageWebPage {
 
 export type ApiReplyInfo = ApiMessageReplyInfo | ApiEphemeralReplyInfo | ApiStoryReplyInfo;
 
+// A quoted part of a voice message, in seconds
+export interface ApiMediaQuote {
+  start: number;
+  end: number;
+}
+
 export interface ApiMessageReplyInfo {
   type: 'message';
   replyToMsgId?: number;
@@ -505,6 +511,7 @@ export interface ApiMessageReplyInfo {
   quoteText?: ApiFormattedText;
   quoteRich?: ApiRichText[];
   quoteOffset?: number;
+  mediaQuote?: ApiMediaQuote;
 }
 
 export interface ApiEphemeralReplyInfo {
@@ -529,6 +536,7 @@ export interface ApiInputMessageReplyInfo {
   quoteOffset?: number;
   todoItemId?: number;
   pollOption?: string;
+  mediaQuote?: ApiMediaQuote;
 }
 
 export interface ApiInputEphemeralReplyInfo {

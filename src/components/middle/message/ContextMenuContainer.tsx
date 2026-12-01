@@ -192,6 +192,10 @@ type StateProps = {
 
 const selection = window.getSelection();
 const UNQUOTABLE_OFFSET = -1;
+// A short voice is quoted whole, a longer one starts with its middle third to invite moving both edges
+const MIN_PARTIAL_MEDIA_QUOTE_DURATION = 3;
+const MEDIA_QUOTE_START_SHARE = 1 / 3;
+const MEDIA_QUOTE_END_SHARE = 2 / 3;
 
 const ContextMenuContainer = ({
   threadId,
@@ -564,6 +568,16 @@ const ContextMenuContainer = ({
     closeMenu();
   });
 
+  const handleQuoteVoice = useLastCallback(() => {
+    updateDraftReplyInfo({
+      replyToMsgId: message.id,
+      mediaQuote: getDefaultMediaQuote(message.content.voice!.duration),
+      monoforumPeerId: savedDialogId,
+      replyToPeerId: undefined,
+    });
+    closeMenu();
+  });
+
   const handleOpenThread = useLastCallback(() => {
     openThread({
       chatId: message.chatId,
@@ -857,6 +871,8 @@ const ContextMenuContainer = ({
         canReschedule={canReschedule}
         canReply={canReply}
         canQuote={selectionQuoteOffset !== UNQUOTABLE_OFFSET}
+        canQuoteVoice={canReply && canReplyInChat && !message.isEphemeral
+          && Boolean(message.content.voice) && !hasMessageTtl(message)}
         canDelete={canDelete}
         canPin={canPin}
         canReport={canReport}
@@ -898,6 +914,7 @@ const ContextMenuContainer = ({
         story={story}
         onOpenThread={handleOpenThread}
         onReply={handleReply}
+        onQuoteVoice={handleQuoteVoice}
         onEdit={handleEdit}
         onAppendTodoList={handleAppendTodoList}
         onPin={handlePin}
@@ -1162,3 +1179,14 @@ export default memo(withGlobal<OwnProps>(
     };
   },
 )(ContextMenuContainer));
+
+function getDefaultMediaQuote(duration: number) {
+  if (duration < MIN_PARTIAL_MEDIA_QUOTE_DURATION) {
+    return { start: 0, end: duration };
+  }
+
+  return {
+    start: Math.floor(duration * MEDIA_QUOTE_START_SHARE),
+    end: Math.ceil(duration * MEDIA_QUOTE_END_SHARE),
+  };
+}

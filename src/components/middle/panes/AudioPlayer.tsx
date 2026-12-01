@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
 import type {
-  ApiAudio, ApiChat, ApiMessage, ApiPeer,
+  ApiAudio, ApiChat, ApiMediaQuote, ApiMessage, ApiPeer,
 } from '../../../api/types';
 import type {
   OrderMode, PlaybackCapabilities, PlaybackItemRef, PlaybackMedia, PlaybackSource, RepeatMode, ThreadId,
@@ -117,6 +117,7 @@ type StateProps = {
   isSavedMusicListLoading?: boolean;
   savedMusicListLength?: number;
   timestamp?: number;
+  mediaQuote?: ApiMediaQuote;
   threadId?: ThreadId;
 };
 
@@ -132,6 +133,8 @@ const PLAYBACK_RATE_VALUES = Object.keys(PLAYBACK_RATES).sort().map(Number);
 const PLAY_PAUSE_ICON_SIZE = 32;
 const REGULAR_PLAYBACK_RATE = 1;
 const DEFAULT_FAST_PLAYBACK_RATE = 2;
+// Seconds a position may drift from a media quote before it counts as a seek away from it
+const MEDIA_QUOTE_POSITION_TOLERANCE = 0.25;
 
 const AudioPlayer = ({
   message,
@@ -168,10 +171,12 @@ const AudioPlayer = ({
   isSavedMusicListLoading,
   savedMusicListLength,
   timestamp,
+  mediaQuote,
   threadId,
   onPaneStateChange,
 }: OwnProps & StateProps) => {
   const {
+    resetAudioPlayerMediaQuote,
     setAudioPlayerVolume,
     setAudioPlayerPlaybackRate,
     setAudioPlayerMuted,
@@ -257,6 +262,8 @@ const AudioPlayer = ({
     toggleMuted,
     setPlaybackRate,
     setCurrentTime,
+    play,
+    pause,
     audioElement,
   } = useAudioPlayback({
     trackKey: currentTrackKey,
@@ -318,6 +325,54 @@ const AudioPlayer = ({
       setCurrentTime(timestamp);
     }
   }, [timestamp, setCurrentTime]);
+
+  // Plays only the quoted part of a voice message. The track may still be loading when the quote opens,
+  // so the start is enforced on the first playing frame rather than once.
+  useEffect(() => {
+    if (!noUi || !mediaQuote || !audioElement) return undefined;
+
+    const { start, end } = mediaQuote;
+    let hasStarted = false;
+    let frameId: number;
+
+    function checkPosition() {
+      frameId = requestAnimationFrame(checkPosition);
+
+      if (audioElement!.paused) {
+        // Pausing in the middle leaves the rest of the track to play as usual
+        if (hasStarted) resetAudioPlayerMediaQuote();
+        return;
+      }
+
+      if (audioElement!.readyState < HTMLMediaElement.HAVE_METADATA) return;
+
+      const { currentTime } = audioElement!;
+      if (!hasStarted) {
+        hasStarted = true;
+        if (currentTime < start - MEDIA_QUOTE_POSITION_TOLERANCE || currentTime >= end) {
+          audioElement!.currentTime = start;
+        }
+        return;
+      }
+
+      if (currentTime >= end) {
+        cancelAnimationFrame(frameId);
+        pause();
+        resetAudioPlayerMediaQuote();
+        return;
+      }
+
+      if (currentTime < start - MEDIA_QUOTE_POSITION_TOLERANCE) {
+        resetAudioPlayerMediaQuote();
+      }
+    }
+
+    setCurrentTime(start);
+    play();
+    frameId = requestAnimationFrame(checkPosition);
+
+    return () => cancelAnimationFrame(frameId);
+  }, [noUi, mediaQuote, audioElement, play, pause, setCurrentTime, resetAudioPlayerMediaQuote]);
 
   useEffectWithPrevDeps(([prevIsPlayerOpen]) => {
     if (prevIsPlayerOpen && !isPlayerOpen) {
@@ -820,7 +875,7 @@ export default withGlobal<OwnProps>(
     const sender = message && selectSender(global, message);
     const chat = message && selectChat(global, message.chatId);
     const {
-      playbackRate, isMuted, isPlaybackRateActive, timestamp,
+      playbackRate, isMuted, isPlaybackRateActive, timestamp, mediaQuote,
     } = selectTabState(global).audioPlayer;
     const { volume } = global.audioPlayer;
 
@@ -863,6 +918,7 @@ export default withGlobal<OwnProps>(
       isSavedMusicListLoading: savedMusicList?.isLoading,
       savedMusicListLength: savedMusicList?.ids.length,
       timestamp,
+      mediaQuote,
       threadId,
       mediaDuration,
     };

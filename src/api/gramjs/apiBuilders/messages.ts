@@ -824,6 +824,7 @@ function buildReplyInfo(inputInfo: ApiInputReplyInfo, isForum?: boolean): ApiRep
     quoteOffset: inputInfo.quoteOffset,
     todoItemId: inputInfo.todoItemId,
     pollOption: inputInfo.pollOption,
+    mediaQuote: inputInfo.mediaQuote,
     isForumTopic: isForum && inputInfo.replyToTopId ? true : undefined,
     isQuote: inputInfo.quoteText || inputInfo.quoteRich?.length ? true : undefined,
   };

@@ -79,6 +79,7 @@ type OwnProps = {
   canReschedule?: boolean;
   canReply?: boolean;
   canQuote?: boolean;
+  canQuoteVoice?: boolean;
   repliesThreadInfo?: ApiThreadInfo;
   canPin?: boolean;
   canUnpin?: boolean;
@@ -121,6 +122,7 @@ type OwnProps = {
   shouldRenderShowWhen?: boolean;
   canLoadReadDate?: boolean;
   onReply?: NoneToVoidFunction;
+  onQuoteVoice?: NoneToVoidFunction;
   onOpenThread?: VoidFunction;
   onEdit?: NoneToVoidFunction;
   onAppendTodoList?: NoneToVoidFunction;
@@ -191,6 +193,7 @@ const MessageContextMenu = ({
   canBuyPremium,
   canReply,
   canQuote,
+  canQuoteVoice,
   canEdit,
   canAppendTodoList,
   noReplies,
@@ -230,6 +233,7 @@ const MessageContextMenu = ({
   shouldRenderShowWhen,
   canLoadReadDate,
   onReply,
+  onQuoteVoice,
   onOpenThread,
   onEdit,
   onAppendTodoList,
@@ -506,6 +510,9 @@ const MessageContextMenu = ({
           <MenuItem icon="reply" testId="message-reply" onClick={onReply}>
             {lang(canQuote ? 'ContextQuoteAndReply' : 'Reply')}
           </MenuItem>
+        )}
+        {canQuoteVoice && (
+          <MenuItem icon="quote" onClick={onQuoteVoice}>{lang('ContextQuoteVoicePart')}</MenuItem>
         )}
         {!noReplies && Boolean(repliesThreadInfo?.messagesCount) && (
           <MenuItem icon="replies" onClick={onOpenThread}>

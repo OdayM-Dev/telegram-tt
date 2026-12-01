@@ -15,6 +15,7 @@ import type {
   ApiAvailableReaction,
   ApiChat,
   ApiKeyboardButton,
+  ApiMediaQuote,
   ApiMessage,
   ApiMessageOutgoingStatus,
   ApiMessagePoll,
@@ -77,7 +78,9 @@ import {
   isSystemBot,
 } from '../../../global/helpers';
 import { getPeerFullTitle, getPeerTitle } from '../../../global/helpers/peers';
-import { getEphemeralReplyInfo, getMessageReplyInfo, getStoryReplyInfo } from '../../../global/helpers/replies';
+import {
+  getEphemeralReplyInfo, getMessageMediaQuote, getMessageReplyInfo, getStoryReplyInfo,
+} from '../../../global/helpers/replies';
 import {
   selectActiveDownloads,
   selectAnimatedEmoji,
@@ -135,7 +138,7 @@ import {
   selectMessageTimestampableDuration,
 } from '../../../global/selectors/media';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
-import { selectThreadInfo, selectThreadReadState } from '../../../global/selectors/threads';
+import { selectDraftMediaQuote, selectThreadInfo, selectThreadReadState } from '../../../global/selectors/threads';
 import { IS_TAURI } from '../../../util/browser/globalEnvironment';
 import { IS_ANDROID, IS_TRANSLATION_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
@@ -358,6 +361,7 @@ type StateProps = {
   webPage?: ApiWebPage;
   maxTimestamp?: number;
   lastPlaybackTimestamp?: number;
+  editingMediaQuote?: ApiMediaQuote;
   paidMessageStars?: number;
   isChatWithUser?: boolean;
   isAccountFrozen?: boolean;
@@ -497,6 +501,7 @@ const Message = ({
   poll,
   maxTimestamp,
   lastPlaybackTimestamp,
+  editingMediaQuote,
   isMediaNsfw,
   isReplyMediaNsfw,
   paidMessageStars,
@@ -528,6 +533,7 @@ const Message = ({
     markPollVotesRead,
     openThread,
     summarizeMessage,
+    updateDraftReplyInfo,
   } = getActions();
 
   const ref = useRef<HTMLDivElement>();
@@ -607,6 +613,12 @@ const Message = ({
   const isOwn = isOwnMessage(message);
   const isScheduled = messageListType === 'scheduled' || message.isScheduled;
   const messageReplyInfo = getMessageReplyInfo(message) || getEphemeralReplyInfo(message);
+  const replyMediaQuote = getMessageMediaQuote(message);
+  const embeddedReplyInfo = useMemo(() => (
+    messageReplyInfo?.type === 'message' && replyMediaQuote && !messageReplyInfo.mediaQuote
+      ? { ...messageReplyInfo, mediaQuote: replyMediaQuote }
+      : messageReplyInfo
+  ), [messageReplyInfo, replyMediaQuote]);
   const isEphemeralReply = messageReplyInfo?.type === 'ephemeral';
   const storyReplyInfo = getStoryReplyInfo(message);
   const readMetricsMessage = album?.mainMessage || message;
@@ -781,6 +793,11 @@ const Message = ({
     isRepliesChat,
     isSavedMessages: isChatWithSelf,
     lastPlaybackTimestamp,
+    editingMediaQuote,
+  });
+
+  const handleMediaQuoteChange = useLastCallback((mediaQuote: ApiMediaQuote) => {
+    updateDraftReplyInfo({ mediaQuote });
   });
 
   useEffect(() => {
@@ -1364,7 +1381,7 @@ const Message = ({
             {hasMessageReply && (
               <EmbeddedMessage
                 message={replyMessage}
-                replyInfo={messageReplyInfo}
+                replyInfo={embeddedReplyInfo}
                 noUserColors={noUserColors}
                 isProtected={isProtected}
                 sender={replyMessageSender}
@@ -1501,6 +1518,8 @@ const Message = ({
             canDownload={!isProtected}
             onHideTranscription={setIsTranscriptionHidden}
             canTranscribe={canTranscribeVoice && !hasTtl}
+            mediaQuote={editingMediaQuote}
+            onMediaQuoteChange={handleMediaQuoteChange}
           />
         )}
         {document && (
@@ -2375,6 +2394,8 @@ export default memo(withGlobal<OwnProps>(
     const maxTimestamp = selectMessageTimestampableDuration(global, message);
 
     const lastPlaybackTimestamp = selectMessageLastPlaybackTimestamp(global, chatId, message.id);
+    const editingMediaQuote = message.content.voice
+      ? selectDraftMediaQuote(global, chatId, threadId, message.id) : undefined;
     const isAccountFrozen = selectIsCurrentUserFrozen(global);
 
     const minFutureTime = global.appConfig.starsSuggestedPostFutureMin;
@@ -2499,6 +2520,7 @@ export default memo(withGlobal<OwnProps>(
       poll,
       maxTimestamp,
       lastPlaybackTimestamp,
+      editingMediaQuote,
       paidMessageStars,
       isChatWithUser,
       isAccountFrozen,

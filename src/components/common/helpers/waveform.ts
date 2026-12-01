@@ -3,6 +3,8 @@ type IWaveformProps = {
   fillStyle: string;
   progressFillStyle: string;
   dpr: number;
+  // Progress range to keep bright, fading the spikes outside it
+  highlightRange?: [number, number];
 };
 
 export const MAX_EMPTY_WAVEFORM_POINTS = 30;
@@ -11,13 +13,14 @@ const SPIKE_STEP = 4;
 const SPIKE_RADIUS = 1;
 const HEIGHT = 23;
 const REMAINING_ALPHA = 0.5;
+const OUTSIDE_HIGHLIGHT_FADE = 0.7;
 
 export function renderWaveform(
   canvas: HTMLCanvasElement,
   spikes: number[],
   progress: number,
   {
-    peak, fillStyle, progressFillStyle, dpr,
+    peak, fillStyle, progressFillStyle, dpr, highlightRange,
   }: IWaveformProps,
 ) {
   const width = spikes.length * SPIKE_STEP;
@@ -45,6 +48,16 @@ export function renderWaveform(
   const progressX = progress * width;
   fillClipped(ctx, path, 0, progressX, progressFillStyle, 1);
   fillClipped(ctx, path, progressX, width, fillStyle, REMAINING_ALPHA);
+
+  if (highlightRange) {
+    const [startX, endX] = highlightRange.map((value) => value * width);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = OUTSIDE_HIGHLIGHT_FADE;
+    ctx.fillRect(0, 0, startX, height);
+    ctx.fillRect(endX, 0, width - endX, height);
+    ctx.restore();
+  }
 }
 
 function fillClipped(

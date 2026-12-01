@@ -61,7 +61,7 @@ addActionHandler('closeMediaViewer', (global, actions, payload): ActionReturnTyp
 
 addActionHandler('openMediaFromTimestamp', (global, actions, payload): ActionReturnType => {
   const {
-    chatId, messageId, threadId, timestamp, tabId = getCurrentTabId(),
+    chatId, messageId, threadId, timestamp, mediaQuote, tabId = getCurrentTabId(),
   } = payload;
 
   const message = selectChatMessageOrEphemeral(global, chatId, messageId);
@@ -95,6 +95,7 @@ addActionHandler('openMediaFromTimestamp', (global, actions, payload): ActionRet
         type: 'chat', chatId, threadId: threadId ?? MAIN_THREAD_ID, mediaType: getPlaybackMediaType(message),
       },
       timestamp,
+      mediaQuote,
       tabId,
     });
     return;

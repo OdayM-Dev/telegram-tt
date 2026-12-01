@@ -108,6 +108,35 @@
     color: var(--accent-color);
   }
 
+  .embedded-media-quote {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+
+    height: 100%;
+
+    font-variant-numeric: tabular-nums;
+  }
+
+  .embedded-media-quote-icon {
+    font-size: 0.875rem;
+    color: var(--accent-color);
+  }
+
+  .embedded-media-quote-waveform {
+    display: inline-flex;
+    gap: 0.125rem;
+    align-items: center;
+    height: 0.875rem;
+  }
+
+  .embedded-media-quote-spike {
+    width: 0.125rem;
+    min-height: 0.125rem;
+    border-radius: 0.0625rem;
+    background-color: var(--accent-color);
+  }
+
   .embedded-origin-icon {
     margin-inline: 0.125rem;
     line-height: 1.25;
